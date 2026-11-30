@@ -2641,7 +2641,7 @@ function pmbRowHtml(r){
   const pc=pmbPct(r.pct);
   const go=!r.arch&&r.st[PMB_LAST]?`<button class="pmb-go" onclick="pmbMove('${r.id}','att')" title="Prêt à poser → Terminés, en attente de pose">➜</button>`:'';
   const sel=r.arc?`<input type="checkbox" class="pmb-sel" ${pmbSel.has(r.id)?'checked':''} onclick="pmbSelToggle(event,'${r.id}')" title="Sélectionner (Maj+clic = plage)">`:'';
-  let h=`<tr data-id="${r.id}" class="${pmbIsST(r)?'is-st ':''}${r.arch?'is-arch':''}${r.arc?' is-arc':''}${pmbSel.has(r.id)?' is-sel':''}"><td class="pmb-a">${sel}<button onclick="pmbMenu(event,'${r.id}')" title="Actions">⋮</button><button class="pmb-dir${r.dir?' on':''}" onclick="pmbDirDlg(event,'${r.id}')" title="${r.dir?'Dossier : '+esc(r.dir).replace(/"/g,'&quot;')+' — cliquer pour changer':'Choisir le dossier du chantier'}"><i class="ti ti-folder${r.dir?'':'-plus'}"></i></button>${go}</td>`;
+  let h=`<tr data-id="${r.id}" class="${pmbIsST(r)?'is-st ':''}${r.arch?'is-arch':''}${r.arc?' is-arc':''}${pmbSel.has(r.id)?' is-sel':''}"><td class="pmb-a">${sel}<button onclick="pmbMenu(event,'${r.id}')" title="Actions">⋮</button><button class="pmb-dir${r.dir?' on':''}" onclick="pmbDirDlg(event,'${r.id}')" title="${r.dir?'Dossier : '+esc(r.dir).replace(/"/g,'&quot;')+' — cliquer pour changer':'Choisir le dossier du chantier (fenêtre Windows)'}"><i class="ti ti-folder${r.dir?'':'-plus'}"></i></button>${go}</td>`;
   const uw=pmbUWn(r.uw);
   h+=pmbCell(r,'ch','pmb-ch','Chantier…')+pmbCell(r,'com','w-com').replace('</td>',`<button class="pmb-cbtn" onclick="pmbComMenu(event,'${r.id}')" title="Choisir : Sous-traitante">▼</button></td>`)+pmbCell({...r,cond:pmbCondLbl(r.cond)},'cond','w-cond').replace('</td>',`<button class="pmb-cbtn" onclick="pmbCondMenu(event,'${r.id}')" title="Choisir le conducteur">▼</button></td>`)
     +(pmbKind==='mex'?`<td class="w-uw"><select class="pmb-uw ${uw==='U'?'u':uw==='W'?'w':uw==='U+W'?'uw':''}" onchange="pmbSetUW('${r.id}',this.value)" title="Machine : U, W ou U+W"><option value=""${uw?'':' selected'}>–</option><option value="U"${uw==='U'?' selected':''}>U</option><option value="W"${uw==='W'?' selected':''}>W</option><option value="U+W"${uw==='U+W'?' selected':''}>U+W</option></select></td>`:pmbKind==='alu'?'':`<td class="w-cn${r.mach?' on':''}" onclick="pmbTapCN('${r.id}')" title="CN — double-clic pour mettre / enlever la croix">${r.mach?'X':''}</td>`)
@@ -2917,7 +2917,7 @@ window.pmbAct=a=>{
 // Bouton dossier à gauche du nom → choisir / modifier le dossier (r.dir = chemin, ex. U:\CHANTIERS\LE ROHELLO).
 // Le site étant en ligne (https), le navigateur ne peut pas ouvrir un dossier tout seul :
 // il passe par le lien « jehanno-dossier: » installé 1 fois par PC (INSTALLER OUVERTURE DOSSIERS.bat).
-const PMB_DIR_RX=/^([A-Za-z]:\\|\\\\)/;
+const PMB_DIR_RX=/^[A-Za-z]:\\/;
 function pmbDirClean(v){
   v=String(v||'').trim().replace(/^"+|"+$/g,'').trim().replace(/\//g,'\\');
   if(!/^[A-Za-z]:\\$/.test(v))v=v.replace(/\\+$/,'');
@@ -2928,7 +2928,6 @@ function pmbDirGo(path){
   toast('Ouverture du dossier… (rien ne s\'ouvre ? lancer « INSTALLER OUVERTURE DOSSIERS.bat » sur ce PC)');
 }
 window.pmbDirOpen=id=>{pmbMenuClose();const r=pmbNorm(pmbRows[id],id);if(r.dir)pmbDirGo(r.dir);};
-let pmbDirWait=null; // {id,t} : « Parcourir… » lancé → au retour sur la page on récupère le chemin copié par Windows
 function pmbDirDlgHtml(id){
   const r=pmbNorm(pmbRows[id],id),v=esc(r.dir).replace(/"/g,'&quot;');
   return `<div class="pmb-dlgt"><i class="ti ti-folder"></i> Dossier du chantier « ${esc(r.ch||'sans nom')} »</div>`
@@ -2937,10 +2936,12 @@ function pmbDirDlgHtml(id){
     +`<button type="button" onclick="pmbDirPaste()" title="Coller un chemin copié depuis l'Explorateur"><i class="ti ti-clipboard"></i> Coller</button>`
     +`<button type="button" class="pri" onclick="pmbDirSave('${id}')"><i class="ti ti-check"></i> Enregistrer</button>`
     +(r.dir?`<button type="button" onclick="pmbDirOpen('${id}')"><i class="ti ti-folder-open"></i> Ouvrir</button><button type="button" class="red" onclick="pmbDirSave('${id}',true)"><i class="ti ti-eraser"></i> Effacer</button>`:'')+`</div>`
-    +`<div class="pmb-dirhint">Astuce : dans l'Explorateur, clic droit sur le dossier → « Copier en tant que chemin d'accès », puis « Coller ». Ensuite : double-clic sur le nom du chantier = ouverture du dossier.</div>`;
+    +`<div class="pmb-dirhint">« Parcourir… » ouvre la fenêtre Windows : choisissez le dossier, il s'enregistre tout seul. Double-clic sur le nom du chantier = ouverture du dossier.</div>`;
 }
 window.pmbDirDlg=(ev,id)=>{
-  ev.stopPropagation();pmbMenuId=null;const m=document.getElementById('pmb-menu');
+  ev.stopPropagation();
+  if(!pmbNorm(pmbRows[id],id).dir){pmbMenuClose();return pmbDirBrowse(id);} // pas encore de dossier → fenêtre Windows directement
+  pmbMenuId=null;const m=document.getElementById('pmb-menu');
   m.innerHTML=pmbDirDlgHtml(id);m.classList.add('open','dlg');
   const b=(ev.currentTarget&&ev.currentTarget.getBoundingClientRect)?ev.currentTarget.getBoundingClientRect():{left:ev.clientX||100,bottom:ev.clientY||100};
   m.style.left=Math.max(4,Math.min(b.left,window.innerWidth-m.offsetWidth-8))+'px';
@@ -2960,23 +2961,28 @@ window.pmbDirPaste=async()=>{
   try{const t=((await navigator.clipboard.readText())||'').trim();if(t){i.value=pmbDirClean(t);i.focus();return;}}catch(e){}
   i.focus();i.select();toast('Faites Ctrl+V dans la case');
 };
+const PMB_DIR_LAST='jehanno_dossier_dernier';
+// Parcourir… : la fenêtre Windows « Choisir un dossier » s'ouvre ; le dossier choisi est enregistré directement dans le planning
+// (par le module Windows choisir-dossier.ps1 → Firebase), la ligne se met à jour toute seule.
 window.pmbDirBrowse=id=>{
-  const i=document.getElementById('pmb-dir-in'),cur=pmbDirClean(i?i.value:'');
-  pmbDirWait={id,t:Date.now()};
-  try{location.href='jehanno-dossier:'+encodeURIComponent('choisir|'+cur);}catch(e){}
-  toast('Choisissez le dossier dans la fenêtre Windows (elle peut être derrière le navigateur)');
+  const i=document.getElementById('pmb-dir-in'),r=pmbNorm(pmbRows[id],id);
+  let dep=pmbDirClean(i?i.value:r.dir);
+  if(!PMB_DIR_RX.test(dep)){try{dep=localStorage.getItem(PMB_DIR_LAST)||'';}catch(e){dep='';}}
+  pmbMenuClose();
+  try{location.href='jehanno-dossier:'+encodeURIComponent('choisir|'+PB+'|'+id+'|'+dep);}catch(e){}
+  toast('Choisissez le dossier dans la fenêtre Windows — il s\'enregistre tout seul');
+  pmbDirWait={id,old:r.dir,t:Date.now()};
 };
-// Retour sur la page après « Parcourir… » : le module Windows a copié le chemin choisi
-window.addEventListener('focus',()=>{
-  const w=pmbDirWait;if(!w||Date.now()-w.t>10*60*1000)return;
-  setTimeout(async()=>{
-    let t='';try{t=((await navigator.clipboard.readText())||'').trim();}catch(e){return;}
-    if(!t||t.includes('\n'))return;t=pmbDirClean(t);if(!PMB_DIR_RX.test(t))return;
-    let i=document.getElementById('pmb-dir-in');
-    if(!i){pmbDirDlg({stopPropagation(){},clientX:120,clientY:160},w.id);await new Promise(r=>setTimeout(r,50));i=document.getElementById('pmb-dir-in');}
-    if(i){i.value=t;pmbDirSave(w.id);}
-  },200);
-});
+// Quand le dossier arrive : confirmation + on retient le dossier parent pour démarrer au bon endroit la prochaine fois
+let pmbDirWait=null;
+setInterval(()=>{
+  const w=pmbDirWait;if(!w)return;
+  if(Date.now()-w.t>10*60*1000){pmbDirWait=null;return;}
+  const r=pmbRows[w.id];if(!r||!r.dir||r.dir===w.old)return;
+  pmbDirWait=null;
+  try{localStorage.setItem(PMB_DIR_LAST,String(r.dir).replace(/\\[^\\]+$/,''));}catch(e){}
+  toast('Dossier enregistré ✓ — double-clic sur le nom pour l\'ouvrir');
+},700);
 // Double-clic sur le nom du chantier → ouvre le dossier (ou propose de le choisir s'il n'est pas défini)
 document.getElementById('pmb-table').addEventListener('dblclick',e=>{
   const el=e.target.closest&&e.target.closest('.pmb-ch [data-f="ch"]');if(!el)return;
@@ -2985,7 +2991,7 @@ document.getElementById('pmb-table').addEventListener('dblclick',e=>{
   el.blur();
   const r=pmbNorm(pmbRows[id],id);
   if(r.dir)pmbDirGo(r.dir);
-  else{const b=el.getBoundingClientRect();pmbDirDlg({stopPropagation(){},clientX:b.left,clientY:b.bottom},id);}
+  else pmbDirBrowse(id);
 });
 
 // ── Impression ──
