@@ -2923,9 +2923,13 @@ function pmbDirClean(v){
   if(!/^[A-Za-z]:\\$/.test(v))v=v.replace(/\\+$/,'');
   return v;
 }
+let pmbDirLast={p:'',t:0};
 function pmbDirGo(path){
+  // anti double-ouverture : un 2e double-clic pendant que Windows ouvre déjà le dossier est ignoré
+  const now=Date.now();if(pmbDirLast.p===path&&now-pmbDirLast.t<4000){toast('Ouverture en cours…');return;}
+  pmbDirLast={p:path,t:now};
   try{location.href='jehanno-dossier:'+encodeURIComponent(path);}catch(e){}
-  toast('Ouverture du dossier… (rien ne s\'ouvre ? lancer « INSTALLER OUVERTURE DOSSIERS.bat » sur ce PC)');
+  toast('Ouverture du dossier…');
 }
 window.pmbDirOpen=id=>{pmbMenuClose();const r=pmbNorm(pmbRows[id],id);if(r.dir)pmbDirGo(r.dir);};
 function pmbDirDlgHtml(id){
