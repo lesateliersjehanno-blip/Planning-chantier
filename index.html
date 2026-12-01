@@ -1444,8 +1444,50 @@ function letterColor(str){
   return null;
 }
 
+// ── Couleur des chantiers ──
+// Règle de base : couleur selon la 1re lettre du chantier (letterColor).
+// Mais deux chantiers DIFFÉRENTS côte à côte (même équipe jour d'avant/d'après, ou équipe du dessus/dessous le même jour)
+// ne doivent pas avoir la même couleur (ni une couleur trop proche) : le 2e prend alors une autre couleur.
+// Un même chantier garde la même couleur partout. Calculé à chaque affichage ; les chantiers les plus présents sont servis en premier (ils gardent la couleur de leur lettre).
+let CH_COL={};
+const CH_POOL=[...LCOLORS,...DCOLORS];
+const chNorm=s=>String(s||'').trim().toLowerCase();
+function chHue(h){const n=parseInt(String(h).slice(1),16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+  if(d<0.04)return -1;const x=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return (x*60+360)%360;}
+function chNear(a,b){if(a===b||a.bg===b.bg)return true;const ha=chHue(a.bg),hb=chHue(b.bg);if(ha<0||hb<0)return ha===hb;const dh=Math.abs(ha-hb);return Math.min(dh,360-dh)<28;}
+function chAddDays(dk,n){const[y,m,d]=dk.split('-').map(Number);const x=new Date(y,m-1,d+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');}
+function chComputeCols(){
+  // ordre des lignes à l'écran (tri par pôle éventuel), sans tenir compte des filtres → couleurs stables
+  let order=teams.map((team,ti)=>({team,ti}));
+  if(sortByPole)order=[...order].sort((a,b)=>poleById(domAct(a.team)).label.toLowerCase().localeCompare(poleById(domAct(b.team)).label.toLowerCase(),'fr'));
+  const byRow={},names=new Set(),adj={},cnt={};
+  const link=(a,b)=>{if(!a||!b||a===b)return;(adj[a]=adj[a]||new Set()).add(b);(adj[b]=adj[b]||new Set()).add(a);};
+  for(const k in cells){
+    const m=/^(\d+)_(\d{4}-\d\d-\d\d)$/.exec(k);if(!m)continue;
+    const ns=cellItems(cells[k]).map(it=>chNorm(it.chantier)).filter(Boolean);if(!ns.length)continue;
+    ns.forEach(n=>{names.add(n);cnt[n]=(cnt[n]||0)+1;});ns.forEach(a=>ns.forEach(b=>link(a,b))); // SAV : chantiers empilés dans la même case
+    (byRow[m[1]]=byRow[m[1]]||{})[m[2]]=ns;
+  }
+  // voisins horizontaux : prochain jour rempli de la même équipe (saute le week-end / jours vides, 3 jours max)
+  for(const ti in byRow){const R=byRow[ti];for(const dk in R){for(let n=1;n<=3;n++){const o=R[chAddDays(dk,n)];if(o){R[dk].forEach(a=>o.forEach(b=>link(a,b)));break;}}}}
+  // voisins verticaux : équipe juste en dessous, même jour
+  for(let i=0;i+1<order.length;i++){const A=byRow[order[i].ti],Bm=byRow[order[i+1].ti];if(!A||!Bm)continue;
+    for(const dk in A){const o=Bm[dk];if(o)A[dk].forEach(a=>o.forEach(b=>link(a,b)));}}
+  const res={};
+  [...names].sort((a,b)=>(cnt[b]-cnt[a])||a.localeCompare(b,'fr')).forEach(n=>{ // les chantiers les plus présents gardent leur couleur de lettre
+    const pref=letterColor(n.normalize('NFD'));
+    const used=[...(adj[n]||[])].map(x=>res[x]).filter(Boolean);
+    const st=pref?CH_POOL.indexOf(pref):0,cand=[];
+    for(let i=0;i<CH_POOL.length;i++)cand.push(CH_POOL[(st+i*7)%CH_POOL.length]); // 1er essai = couleur de la lettre, puis couleurs éloignées
+    res[n]=cand.find(c=>!used.some(u=>chNear(u,c)))||cand.find(c=>!used.includes(c))||cand[0];
+  });
+  CH_COL=res;
+}
+function chColor(s){return CH_COL[chNorm(s)]||letterColor(s);}
+
 // ── RENDER ────────────────────────────────────────────────────
 function render(){
+  try{chComputeCols();}catch(e){CH_COL={};}
   const g=document.getElementById('gantt'),cols=buildColumns(),mh=mHdr(cols),wh=wHdr(cols);
   renderCols=cols;
   const colCount=cols.length;
@@ -1598,14 +1640,14 @@ function teamRow(team,ti,pole){
     let cls='dc'+(sl?' ds':' dn')+(fe?' fe':'')+(td?' tc':'')+(c&&c.imp?' imp':'')+(selKey===k?' sel':'');
     let cH='<div class="cc"></div>',tH=`<div class="ct${isSAV?' ct-sav':''}"></div>`;
     if(c){
-      const lc=letterColor(c.chantier);
+      const lc=chColor(c.chantier);
       const cbg=lc?lc.bg:pole.bg, ctx2=lc?lc.tx:pole.text;
       const pb=`background:${cbg};color:${ctx2};-webkit-print-color-adjust:exact;print-color-adjust:exact`;
       const tb=`background:${cbg};color:${ctx2};opacity:0.75;border-color:${cbg};-webkit-print-color-adjust:exact;print-color-adjust:exact`;
       if(sl){cH=`<div class="cc sc" style="${pb};opacity:.8"></div>`;tH=`<div class="ct sc" style="${tb};opacity:.8"></div>`;}
       else if(cellItems(c).length>1){
         // SAV : plusieurs chantiers dans la même journée (max 3), empilés, chacun avec sa couleur
-        cH=cellItems(c).map(it=>{const l2=letterColor(it.chantier),bg=l2?l2.bg:pole.bg,tx=l2?l2.tx:pole.text,pa='-webkit-print-color-adjust:exact;print-color-adjust:exact';
+        cH=cellItems(c).map(it=>{const l2=chColor(it.chantier),bg=l2?l2.bg:pole.bg,tx=l2?l2.tx:pole.text,pa='-webkit-print-color-adjust:exact;print-color-adjust:exact';
           return `<div class="sv-it" title="${esc(it.chantier)}${it.tache?' — '+esc(it.tache):''}"><div class="cc${it.tache?'':' solo'}" style="background:${bg};color:${tx};${pa}">${esc(it.chantier)}</div>${it.tache?`<div class="ct" style="background:${bg};color:${tx};opacity:.75;border-color:${bg};${pa}">${esc(it.tache)}</div>`:''}</div>`;}).join('');
         tH='';
       }
@@ -2288,7 +2330,7 @@ function atlRow(e,focus){
   r.innerHTML=`<span class="atl-dot"></span><input type="text" class="atl-in-c" list="atl-dl" maxlength="40" placeholder="Chantier…" autocomplete="off"><textarea class="atl-in-t" rows="1" maxlength="400" placeholder="Tâches (une par ligne)"></textarea><input type="text" class="atl-in-h" maxlength="8" inputmode="decimal" placeholder="Prév. h" title="Prévisionnel d'heures (ex : 12 ou 3h30)"><select class="atl-in-s" title="Sortie d'atelier le">${atlDayOpts(e&&e.s)}</select><select class="atl-in-w" title="Déplacer ce chantier vers une autre semaine">${atlWeekOpts()}</select><label class="atl-dn" title="Travail réalisé"><input type="checkbox" class="atl-in-d"></label><button type="button" class="atl-rm" title="Supprimer ce chantier"><i class="ti ti-trash"></i></button>`;
   const ic=r.querySelector('.atl-in-c'),it=r.querySelector('.atl-in-t'),is=r.querySelector('.atl-in-s'),dot=r.querySelector('.atl-dot');
   ic.value=(e&&e.c)||'';it.value=(e&&e.t)||'';is.value=(e&&e.s)||'';r.querySelector('.atl-in-h').value=(e&&e.h)||'';
-  const upd=()=>{const col=letterColor(ic.value);dot.style.background=col?col.bg:'';};upd();
+  const upd=()=>{const col=chColor(ic.value);dot.style.background=col?col.bg:'';};upd();
   const grow=()=>{it.style.height='auto';it.style.height=Math.max(34,it.scrollHeight+2)+'px';};
   ic.addEventListener('input',upd);it.addEventListener('input',grow);
   const iw=r.querySelector('.atl-in-w');const idn=r.querySelector('.atl-in-d');idn.checked=!!(e&&e.d);r.classList.toggle('done',idn.checked);
