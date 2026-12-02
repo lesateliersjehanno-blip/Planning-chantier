@@ -68,6 +68,13 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:8px 1
 .sync-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:1px;}
 .sync-maj{font-size:9.5px;color:var(--text3);white-space:nowrap;}
 .sync-dot{width:7px;height:7px;border-radius:50%;background:#ccc;transition:background .3s;}
+.sync-wrap{cursor:pointer;}
+/* Téléphone / tablette : seulement le point de couleur (vert = synchronisé) ; toucher le point affiche le détail */
+@media(max-width:900px){
+  .sync-wrap{flex-direction:row;align-items:center;padding:6px 2px 6px 8px;flex-shrink:0;}
+  .sync-badge #sl,.sync-maj{display:none;}
+  .sync-dot{width:10px;height:10px;}
+}
 .sync-dot.ok{background:#4caf50;}.sync-dot.syncing{background:#ff9800;animation:pulse 1s infinite;}.sync-dot.err{background:#f44336;}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
 
@@ -703,7 +710,7 @@ html,body{touch-action:manipulation;}
       <button class="tab" id="tab-prodalu" role="tab" onclick="setTab('prodalu')"><i class="ti ti-frame"></i> Prod ALU</button>
       <button class="tab" id="tab-proda" role="tab" onclick="setTab('proda')"><i class="ti ti-armchair"></i> Prod Agencement</button>
     </div>
-    <div class="sync-wrap"><div class="sync-badge"><div class="sync-dot" id="sd"></div><span id="sl">…</span></div><div class="sync-maj" id="smaj"></div></div>
+    <div class="sync-wrap" onclick="syncInfo()" title="État de la synchronisation et version"><div class="sync-badge"><div class="sync-dot" id="sd"></div><span id="sl">…</span></div><div class="sync-maj" id="smaj"></div></div>
   </div>
   <div class="toolbar">
     <button class="btn" onclick="goToday()"><i class="ti ti-calendar-event"></i> Aujourd'hui</button>
@@ -1191,6 +1198,7 @@ function wHdr(cols){let r=[],c=null;cols.forEach(col=>{const w=wkNum(DD(col.days
 function updLbl(){document.getElementById('mlbl').textContent=startDate.toLocaleString('fr-FR',{month:'long',year:'numeric'}).replace(/^\w/,c=>c.toUpperCase());}
 
 // ── SYNC ─────────────────────────────────────────────────────
+window.syncInfo=()=>{const a=document.getElementById('sl').textContent,b=document.getElementById('smaj').textContent;toast(a+(b?' · '+b:''));};
 function ss(s){document.getElementById('sd').className='sync-dot '+s;document.getElementById('sl').textContent=s==='ok'?'Synchronisé':s==='syncing'?'Sync…':'Hors ligne';}
 // Date de mise en ligne de cette version de l'appli (date du fichier index.html sur GitHub / sur U:)
 (()=>{ const el=document.getElementById('smaj'); const d=new Date(document.lastModified); if(!el||isNaN(d))return;
