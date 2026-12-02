@@ -108,9 +108,9 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:8px 1
 .poles-actions{display:flex;align-items:center;gap:5px;margin-left:auto;flex-shrink:0;}
 #pole-chips{display:flex;gap:5px;align-items:center;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;flex:1;min-width:0;}
 #pole-chips::-webkit-scrollbar{display:none;}
-/* Onglet SAV : pas de filtres par pôle (Tous, Pose, Apprentis…) — on garde seulement les boutons Pôle / Trier / Équipe */
-body.mode-sav #pole-chips{visibility:hidden;}
-body.mode-sav #pole-chips-mobile,body.mode-sav #sec-filters>label{display:none!important;}
+/* Onglets SAV et Pose CH : pas de filtres par pôle (Tous, Pose, Charpente…) — on garde seulement les boutons Pôle / Trier / Équipe */
+body.mode-sav #pole-chips,body.mode-ch #pole-chips{visibility:hidden;}
+body.mode-sav #pole-chips-mobile,body.mode-sav #sec-filters>label,body.mode-ch #pole-chips-mobile,body.mode-ch #sec-filters>label{display:none!important;}
 
 /* ── MOBILE : barre pôles masquée, header compact ───── */
 @media(max-width:900px){
@@ -1564,7 +1564,7 @@ function render(){
   h+='</tr></thead><tbody>';
 
   let indexed=teams.map((team,ti)=>({team,ti}));
-  let visible=indexed.filter(({team})=>poseMode==='sav'||activeFilters.size===0||activeFilters.has(domAct(team))); // SAV : jamais filtré
+  let visible=indexed.filter(({team})=>poseMode==='sav'||poseMode==='ch'||activeFilters.size===0||activeFilters.has(domAct(team))); // SAV / Pose CH : jamais filtré
   if(sortByPole)visible=[...visible].sort((a,b)=>{
     const la=poleById(domAct(a.team)).label.toLowerCase();
     const lb=poleById(domAct(b.team)).label.toLowerCase();
@@ -2131,7 +2131,7 @@ function stretchEnd(){
 // -- REORDONNER LES EQUIPES (appui long sur la poignee) --------
 function currentVisibleList(){
   let indexed=teams.map((team,ti)=>({team,ti}));
-  let visible=indexed.filter(({team})=>poseMode==='sav'||activeFilters.size===0||activeFilters.has(domAct(team))); // SAV : jamais filtré
+  let visible=indexed.filter(({team})=>poseMode==='sav'||poseMode==='ch'||activeFilters.size===0||activeFilters.has(domAct(team))); // SAV / Pose CH : jamais filtré
   if(sortByPole)visible=[...visible].sort((a,b)=>{
     const la=poleById(domAct(a.team)).label.toLowerCase();
     const lb=poleById(domAct(b.team)).label.toLowerCase();
@@ -2542,6 +2542,7 @@ window.setTab=t=>{
   else{
     const m=curTab==='posech'?'ch':curTab==='possav'?'sav':'men';
     document.body.classList.toggle('mode-sav',m==='sav');
+    document.body.classList.toggle('mode-ch',m==='ch');
     if(m!==poseMode){
       poseStash();poseMode=m;setPosePaths(m);loadFilterPrefs();
       if(!PST[m].teams&&m==='sav')Object.assign(PST.sav,savSeed(PST.men)); // en attendant Firebase
