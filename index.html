@@ -675,6 +675,12 @@ html,body{touch-action:manipulation;}
   input[type=text],input[type=search],input[type=number],input[type=date],textarea,select{font-size:16px!important;}
 }
 @media (hover:none) and (pointer:coarse){.dc{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}}
+/* Téléphone / tablette : en faisant défiler du doigt, on ne doit pas déplacer ou étirer un chantier par erreur.
+   La poignée d'étirement n'est active que sur la case sélectionnée (toucher la case une fois avant). */
+@media (hover:none) and (pointer:coarse){
+  .stretch{pointer-events:none;touch-action:auto;opacity:0!important;}
+  .dc.sel .stretch{pointer-events:auto;touch-action:none;opacity:1!important;}
+}
 </style>
 </head>
 <body>
@@ -1962,6 +1968,9 @@ window.printPlanningContinu=()=>{
 // ── DRAG & DROP (déplacer un chantier d'une case à l'autre) ───
 let dragSourceKey=null;
 window.dragStart=(e,key)=>{
+  // Au doigt : on ne déplace que le chantier déjà sélectionné (toucher la case une fois, puis appui long et glisser).
+  // Évite de déplacer un chantier par erreur en faisant défiler le planning.
+  if(Date.now()-lastTouchT<2000&&selKey!==key){e.preventDefault();return;}
   dragSourceKey=key;
   e.dataTransfer.effectAllowed='move';
   e.dataTransfer.setData('text/plain',key);
@@ -2005,6 +2014,7 @@ window.dropCell=(e,ti,d)=>{
 let stretch=null;
 window.stretchStart=(e,ti,d)=>{
   if(e.button!=null&&e.button>0)return;
+  if(e.pointerType==='touch'&&selKey!==K(ti,d))return; // au doigt : seulement sur la case sélectionnée
   e.preventDefault();e.stopPropagation();
   if(!cells[K(ti,d)])return;
   stretch={ti,d,to:d};
