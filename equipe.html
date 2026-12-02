@@ -46,6 +46,24 @@ main{padding:12px 16px calc(24px + env(safe-area-inset-bottom));max-width:640px;
 .msg{text-align:center;color:var(--text2);padding:48px 16px;font-size:14px;line-height:1.5;}
 .msg i{font-size:34px;display:block;margin-bottom:8px;color:var(--text3);}
 .foot{font-size:11px;color:var(--text3);text-align:center;margin-top:16px;}
+/* SAV : le compagnon peut modifier ses cases */
+.day.ed{cursor:pointer;}
+.d-edit{flex-shrink:0;border:1px solid var(--border);background:var(--card);color:var(--blue);border-radius:8px;height:34px;min-width:34px;font-size:16px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:none;}
+.ov.open{display:block;}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--card);border-radius:16px 16px 0 0;max-height:88vh;overflow:auto;padding:14px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .2s;max-width:640px;margin:0 auto;}
+.sheet.open{transform:none;}
+.sheet h2{font-size:16px;margin-bottom:10px;}
+.it{border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:8px;background:var(--bg);}
+.it-h{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--text2);margin-bottom:6px;}
+.it-h button{border:none;background:none;color:#E5534B;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;}
+.sheet input,.sheet textarea{width:100%;font-size:16px;font-family:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--card);color:var(--text);}
+.sheet textarea{margin-top:6px;resize:vertical;}
+.add{width:100%;border:1px dashed var(--blue);background:transparent;color:var(--blue);border-radius:10px;padding:10px;font-size:14px;cursor:pointer;margin-bottom:12px;}
+.btns{display:flex;gap:8px;}
+.btns button{flex:1;height:44px;border-radius:10px;font-size:15px;font-weight:600;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;}
+.btns .ok{background:var(--blue);border-color:var(--blue);color:#fff;}
+.btns .del{flex:0 0 auto;padding:0 14px;color:#E5534B;}
 </style>
 </head>
 <body>
@@ -63,20 +81,34 @@ main{padding:12px 16px calc(24px + env(safe-area-inset-bottom));max-width:640px;
   </div>
 </header>
 <main id="main"><div class="msg"><i class="ti ti-loader-2"></i>Chargement du planning…</div></main>
+<div class="ov" id="ov" onclick="edClose()"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <h2 id="ed-t"></h2>
+  <div id="ed-list"></div>
+  <button type="button" class="add" id="ed-add" onclick="edAdd()"><i class="ti ti-plus"></i> Ajouter un chantier</button>
+  <div class="btns">
+    <button type="button" class="del" onclick="edClear()" title="Vider la journée"><i class="ti ti-trash"></i></button>
+    <button type="button" onclick="edClose()">Annuler</button>
+    <button type="button" class="ok" id="ed-ok" onclick="edSave()">Enregistrer</button>
+  </div>
+</div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-// Vue LECTURE SEULE d'une seule équipe : aucune écriture vers Firebase depuis cette page.
+// Vue d'une seule équipe. Pose MEN / Pose CH : LECTURE SEULE (aucune écriture vers Firebase).
+// SAV (?p=sav) : le compagnon peut modifier SES cases (jusqu'à 6 chantiers par jour) — rien d'autre.
 const FC={apiKey:"AIzaSyASl9qnu-poSZqp_9eUoDK0YbbjVYAnnz0",authDomain:"oj-chantier-7ed1d.firebaseapp.com",databaseURL:"https://oj-chantier-7ed1d-default-rtdb.europe-west1.firebasedatabase.app",projectId:"oj-chantier-7ed1d",storageBucket:"oj-chantier-7ed1d.firebasestorage.app",messagingSenderId:"212267939056",appId:"1:212267939056:web:bf470ad83a6185671bfe35"};
 const db=getDatabase(initializeApp(FC));
 
 const qs=new URLSearchParams(location.search);
-const MODE=qs.get('p')==='ch'?'ch':'men';
+const MODE=qs.get('p')==='ch'?'ch':qs.get('p')==='sav'?'sav':'men';
 const TEAM_ID=(qs.get('t')||'').trim();
-const BASE=MODE==='ch'?'planning/v1/posech':'planning/v1';
-const MODE_LBL=MODE==='ch'?'Pose CH':'Pose MEN';
+const BASE=MODE==='ch'?'planning/v1/posech':MODE==='sav'?'planning/v1/possav':'planning/v1';
+const MODE_LBL=MODE==='ch'?'Pose CH':MODE==='sav'?'SAV':'Pose MEN';
+const EDIT=MODE==='sav';      // modification autorisée uniquement pour le SAV
+const MAXI=EDIT?6:3;          // chantiers max par case
 const NB_WEEKS=3;
 const CACHE='jehanno_equipe_'+MODE+'_'+TEAM_ID;
 
@@ -130,7 +162,7 @@ function render(){
 
   const names=(team.compagnons&&team.compagnons.length)?team.compagnons.map(c=>c.name).join(', '):(team.name||'Équipe');
   document.getElementById('ttl').textContent=names;
-  document.getElementById('sub').textContent='Planning '+MODE_LBL+' · lecture seule';
+  document.getElementById('sub').textContent='Planning '+MODE_LBL+(EDIT?(ti>=0?' · touchez un jour pour le modifier':' · hors ligne, modification impossible'):' · lecture seule');
   document.title=names+' — Planning';
 
   const today=new Date();today.setHours(0,0,0,0);
@@ -143,13 +175,14 @@ function render(){
       const cls='day'+(d.getTime()===today.getTime()?' today':d<today?' past':'');
       let body='';
       if(fe)body+='<div class="ferie">FÉRIÉ</div>';
-      const its=c?[{chantier:c.chantier,tache:c.tache}].concat(Array.isArray(c.x)?c.x:[]).filter(it=>it&&(it.chantier||it.tache)).slice(0,3):[];
+      const its=items(c);
       if(its.length){
         its.forEach((it,i)=>{const k=col(it.chantier);
           if(it.chantier)body+=`<div${i?' style="margin-top:6px"':''}><span class="chip" style="background:${k.bg};color:${k.tx}">${esc(it.chantier)}</span></div>`;
           if(it.tache)body+=`<div class="task">${esc(it.tache)}</div>`;});
       }else if(!fe)body+='<div class="empty">Rien de prévu</div>';
-      h+=`<div class="${cls}"><div class="d-date"><div class="d-dow">${d.toLocaleString('fr-FR',{weekday:'short'}).replace('.','')}</div><div class="d-num">${d.getDate()}</div></div><div class="d-body">${body}</div></div>`;
+      const canEd=EDIT&&ti>=0;
+      h+=`<div class="${cls}${canEd?' ed':''}"${canEd?` onclick="edOpen('${ymd(d)}')"`:''}><div class="d-date"><div class="d-dow">${d.toLocaleString('fr-FR',{weekday:'short'}).replace('.','')}</div><div class="d-num">${d.getDate()}</div></div><div class="d-body">${body}</div>${canEd?'<button class="d-edit" aria-label="Modifier ce jour"><i class="ti ti-pencil"></i></button>':''}</div>`;
     }
     // week-end : affiché seulement s'il a été renseigné explicitement dans le planning
     if(ti>=0){
@@ -164,13 +197,52 @@ function render(){
   main.innerHTML=h;
 }
 
+function items(c){return c?[{chantier:c.chantier,tache:c.tache}].concat(Array.isArray(c.x)?c.x:[]).filter(it=>it&&(it.chantier||it.tache)).map(it=>({chantier:it.chantier||'',tache:it.tache||''})).slice(0,MAXI):[];}
+
+// ── SAV : modification d'une journée par le compagnon ──
+let edDay=null,edIts=[];
+const DOW=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+function edRead(){document.querySelectorAll('#ed-list .it').forEach((el,i)=>{edIts[i]={chantier:el.querySelector('input').value,tache:el.querySelector('textarea').value};});}
+function edDraw(){
+  document.getElementById('ed-list').innerHTML=edIts.map((it,i)=>`<div class="it"><div class="it-h">Chantier ${i+1}${edIts.length>1?`<button type="button" onclick="edRm(${i})"><i class="ti ti-x"></i> retirer</button>`:''}</div>
+    <input type="text" maxlength="35" placeholder="Nom du chantier…" value="${esc(it.chantier).replace(/"/g,'&quot;')}">
+    <textarea rows="2" maxlength="120" placeholder="Tâche / descriptif…">${esc(it.tache)}</textarea></div>`).join('');
+  const a=document.getElementById('ed-add');a.style.display=edIts.length>=MAXI?'none':'';a.innerHTML=`<i class="ti ti-plus"></i> Ajouter un chantier (max ${MAXI})`;
+}
+window.edOpen=k=>{
+  if(!EDIT||teamIndex()<0)return;
+  const ti=teamIndex();edDay=k;
+  edIts=items(cells[ti+'_'+k]);if(!edIts.length)edIts=[{chantier:'',tache:''}];
+  const [y,m,d]=k.split('-').map(Number),dt=new Date(y,m-1,d);
+  document.getElementById('ed-t').textContent=DOW[dt.getDay()].replace(/^./,c=>c.toUpperCase())+' '+d+' '+dt.toLocaleString('fr-FR',{month:'long'});
+  edDraw();
+  document.getElementById('ov').classList.add('open');document.getElementById('sheet').classList.add('open');
+  setTimeout(()=>{const i=document.querySelector('#ed-list input');if(i&&!i.value)i.focus();},250);
+};
+window.edClose=()=>{edDay=null;document.getElementById('ov').classList.remove('open');document.getElementById('sheet').classList.remove('open');};
+window.edAdd=()=>{edRead();if(edIts.length<MAXI)edIts.push({chantier:'',tache:''});edDraw();const l=document.querySelectorAll('#ed-list input');if(l.length)l[l.length-1].focus();};
+window.edRm=i=>{edRead();edIts.splice(i,1);if(!edIts.length)edIts=[{chantier:'',tache:''}];edDraw();};
+window.edClear=()=>{if(!confirm('Vider cette journée ?'))return;edIts=[];edWrite();};
+window.edSave=()=>{edRead();edWrite();};
+async function edWrite(){
+  const ti=teamIndex();if(!EDIT||ti<0||!edDay){edClose();return;}
+  const its=edIts.map(it=>({chantier:it.chantier.trim(),tache:it.tache.trim()})).filter(it=>it.chantier||it.tache).slice(0,MAXI);
+  const k=ti+'_'+edDay,old=cells[k]||{};
+  let o=null;
+  if(its.length){o={chantier:its[0].chantier,tache:its[0].tache};if(its.length>1)o.x=its.slice(1);if(old.imp)o.imp=true;}
+  const b=document.getElementById('ed-ok');b.disabled=true;b.textContent='Enregistrement…';
+  try{await set(ref(db,BASE+'/cells/'+k),o);if(o)cells[k]=o;else delete cells[k];edClose();render();}
+  catch(e){alert("Enregistrement impossible (pas de réseau ?). Réessayez.");}
+  finally{b.disabled=false;b.textContent='Enregistrer';}
+}
+
 window.shiftW=n=>{start=addD(start,n*7);render();};
 window.goToday=()=>{start=monday(new Date());render();};
 // page restée ouverte plusieurs jours (onglet / écran d'accueil) : on recale sur la semaine en cours au retour
 let lastMon=monday(new Date()).getTime();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;const m=monday(new Date()).getTime();if(m!==lastMon){lastMon=m;start=new Date(m);}render();});
 
-// ── écoute Firebase (lecture seule) ──
+// ── écoute Firebase ──
 render();
 onValue(ref(db,BASE+'/teams'),s=>{const v=s.val();teams=Array.isArray(v)?v:[];ss('ok');saveCache();render();},()=>{ss('err');render();});
 onValue(ref(db,BASE+'/cells'),s=>{cells=s.val()||{};saveCache();render();});

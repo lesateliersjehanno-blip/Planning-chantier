@@ -108,6 +108,9 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:8px 1
 .poles-actions{display:flex;align-items:center;gap:5px;margin-left:auto;flex-shrink:0;}
 #pole-chips{display:flex;gap:5px;align-items:center;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;flex:1;min-width:0;}
 #pole-chips::-webkit-scrollbar{display:none;}
+/* Onglet SAV : pas de filtres par pôle (Tous, Pose, Apprentis…) — on garde seulement les boutons Pôle / Trier / Équipe */
+body.mode-sav #pole-chips{visibility:hidden;}
+body.mode-sav #pole-chips-mobile,body.mode-sav #sec-filters>label{display:none!important;}
 
 /* ── MOBILE : barre pôles masquée, header compact ───── */
 @media(max-width:900px){
@@ -251,6 +254,7 @@ body.stretching,body.stretching *{cursor:ew-resize!important;user-select:none!im
 .cc{flex:0 0 30px;border-radius:4px;font-size:11px;font-weight:500;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;padding:2px 4px;line-height:1.2;}
 .ct{flex:1;min-height:26px;border-radius:4px;font-size:10px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;padding:2px 4px;line-height:1.2;border:.5px solid transparent;}
 .sv-it{flex:1;display:flex;flex-direction:column;gap:1px;min-height:0;}
+.ci.ci-sav.sv-tall{min-height:var(--svh)!important;}
 .sv-it .cc{flex:0 0 auto;min-height:16px;font-size:10px;padding:1px 4px;}
 .sv-it .cc.solo{flex:1 1 auto;} /* pas de tâche : le chantier prend toute la hauteur (pas de zone blanche) */
 .sv-it .ct{flex:1;min-height:14px;font-size:9px;line-height:1.2;-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;white-space:normal;}
@@ -344,6 +348,7 @@ body.stretching,body.stretching *{cursor:ew-resize!important;user-select:none!im
 /* une couleur par onglet : fond clair quand il est inactif, couleur pleine quand il est actif */
 #tab-pose{--tc:#1565C0;--tl:#DCEBFB;}
 #tab-posech{--tc:#2E7D32;--tl:#DDF0DE;}
+#tab-possav{--tc:#C62828;--tl:#FBE0E0;}
 #tab-atelier{--tc:#E65100;--tl:#FFE6D0;}
 #tab-prod{--tc:#6A1B9A;--tl:#EEDCF5;}
 #tab-prodb{--tc:#6D4C41;--tl:#EADFD9;}
@@ -691,6 +696,7 @@ html,body{touch-action:manipulation;}
     <div class="tabs" role="tablist">
       <button class="tab on" id="tab-pose" role="tab" onclick="setTab('pose')"><i class="ti ti-building-factory-2"></i> Pose MEN</button>
       <button class="tab" id="tab-posech" role="tab" onclick="setTab('posech')"><i class="ti ti-home-2"></i> Pose CH</button>
+      <button class="tab" id="tab-possav" role="tab" onclick="setTab('possav')"><i class="ti ti-tool"></i> SAV</button>
       <button class="tab" id="tab-atelier" role="tab" onclick="setTab('atelier')"><i class="ti ti-tools"></i> Atelier</button>
       <button class="tab" id="tab-prod" role="tab" onclick="setTab('prod')"><i class="ti ti-list-check"></i> Prod Mex Bois</button>
       <button class="tab" id="tab-prodb" role="tab" onclick="setTab('prodb')"><i class="ti ti-wood"></i> Prod BOIS</button>
@@ -875,7 +881,7 @@ html,body{touch-action:manipulation;}
   <label>Tâche / descriptif</label>
   <textarea id="ita" placeholder="Ex : pose charpente…" maxlength="120" rows="2"></textarea>
   <label class="imp-box" id="imp-box"><input type="checkbox" id="iimp"><span>Impératif</span></label>
-  <!-- SAV : jusqu'à 3 chantiers dans la même case -->
+  <!-- Plusieurs chantiers dans la même case : 3 max (6 dans l'onglet SAV) -->
   <div id="sv-box" style="display:none">
     <div class="sv-slot" id="sv-s2"><div class="sv-h">Chantier 2 <span class="rm" onclick="svRm(2)"><i class="ti ti-x"></i> retirer</span></div>
       <input type="text" id="ich2" placeholder="Nom du chantier…" maxlength="35">
@@ -883,6 +889,15 @@ html,body{touch-action:manipulation;}
     <div class="sv-slot" id="sv-s3"><div class="sv-h">Chantier 3 <span class="rm" onclick="svRm(3)"><i class="ti ti-x"></i> retirer</span></div>
       <input type="text" id="ich3" placeholder="Nom du chantier…" maxlength="35">
       <textarea id="ita3" placeholder="Tâche / descriptif…" maxlength="120" rows="2"></textarea></div>
+    <div class="sv-slot" id="sv-s4"><div class="sv-h">Chantier 4 <span class="rm" onclick="svRm(4)"><i class="ti ti-x"></i> retirer</span></div>
+      <input type="text" id="ich4" placeholder="Nom du chantier…" maxlength="35">
+      <textarea id="ita4" placeholder="Tâche / descriptif…" maxlength="120" rows="2"></textarea></div>
+    <div class="sv-slot" id="sv-s5"><div class="sv-h">Chantier 5 <span class="rm" onclick="svRm(5)"><i class="ti ti-x"></i> retirer</span></div>
+      <input type="text" id="ich5" placeholder="Nom du chantier…" maxlength="35">
+      <textarea id="ita5" placeholder="Tâche / descriptif…" maxlength="120" rows="2"></textarea></div>
+    <div class="sv-slot" id="sv-s6"><div class="sv-h">Chantier 6 <span class="rm" onclick="svRm(6)"><i class="ti ti-x"></i> retirer</span></div>
+      <input type="text" id="ich6" placeholder="Nom du chantier…" maxlength="35">
+      <textarea id="ita6" placeholder="Tâche / descriptif…" maxlength="120" rows="2"></textarea></div>
     <button type="button" class="sv-add" id="sv-addb" onclick="svAdd()"><i class="ti ti-plus"></i> Ajouter un chantier (max 3)</button>
   </div>
   <div class="cp-btns">
@@ -931,11 +946,12 @@ const app=initializeApp(FC),db=getDatabase(app);
 const B="planning/v1",RR=B+"/range";
 // Deux plannings de pose avec la même configuration : MEN (données historiques, planning/v1/...)
 // et CH (planning/v1/posech/..., créé au départ comme copie de MEN).
-const PBASE={men:B,ch:B+"/posech"},PLBL={men:'Pose MEN',ch:'Pose CH'};
+// + SAV (planning/v1/possav/..., onglet à part : jusqu'à 6 chantiers par case, lien compagnon modifiable).
+const PBASE={men:B,ch:B+"/posech",sav:B+"/possav"},PLBL={men:'Pose MEN',ch:'Pose CH',sav:'SAV'};
 let poseMode='men',TR,CR,PR,WR,NR;
 function setPosePaths(m){const b=PBASE[m];TR=b+"/teams";CR=b+"/cells";PR=b+"/poles";WR=b+"/weekend";NR=b+"/weekendNames";}
 setPosePaths('men');
-const PST={men:{},ch:{}};   // données de chaque variante (l'active est aussi dans teams/cells/POLES/…)
+const PST={men:{},ch:{},sav:{}};   // données de chaque variante (l'active est aussi dans teams/cells/POLES/…)
 
 // ── FÉRIÉS ───────────────────────────────────────────────────
 function getFeries(yr){
@@ -991,12 +1007,12 @@ let activeFilters=new Set(),sortByPole=false,popCell=null;
 const PREF_KEY='jehanno_planning_filters';
 function saveFilterPrefs(){
   // filtres pôles propres à chaque onglet de pose (MEN / CH)
-  try{localStorage.setItem(PREF_KEY+(poseMode==='ch'?'_ch':''), JSON.stringify([...activeFilters]));}catch(e){}
+  try{localStorage.setItem(PREF_KEY+(poseMode==='men'?'':'_'+poseMode), JSON.stringify([...activeFilters]));}catch(e){}
 }
 function loadFilterPrefs(){
   try{
     activeFilters=new Set();
-    const raw=localStorage.getItem(PREF_KEY+(poseMode==='ch'?'_ch':''));
+    const raw=localStorage.getItem(PREF_KEY+(poseMode==='men'?'':'_'+poseMode));
     if(raw){
       const arr=JSON.parse(raw);
       if(Array.isArray(arr)) activeFilters=new Set(arr);
@@ -1012,7 +1028,7 @@ const RANGE_KEY='jehanno_planning_range';
 function saveCache(){
   try{localStorage.setItem(RANGE_KEY,JSON.stringify({start:startDate.toISOString().split('T')[0],days:nbDays}));}catch(e){}
   try{
-    localStorage.setItem(CACHE_KEY+(poseMode==='ch'?'_ch':''), JSON.stringify({
+    localStorage.setItem(CACHE_KEY+(poseMode==='men'?'':'_'+poseMode), JSON.stringify({
       teams, cells, poles:POLES, weekend:weekendAssign, weekendNames,
       range:{start:startDate.toISOString().split('T')[0], days:nbDays},
       ts:Date.now()
@@ -1034,7 +1050,7 @@ function loadCache(){
       startDate=new Date(rg.start+'T00:00:00');
       nbDays=rg.days;
     }
-    try{const c=JSON.parse(localStorage.getItem(CACHE_KEY+'_ch')||'null');if(c&&Array.isArray(c.teams))Object.assign(PST.ch,{teams:c.teams,cells:c.cells||{},poles:c.poles,weekend:c.weekend||{},names:c.weekendNames||{}});}catch(e){}
+    ['ch','sav'].forEach(m=>{try{const c=JSON.parse(localStorage.getItem(CACHE_KEY+'_'+m)||'null');if(c&&Array.isArray(c.teams))Object.assign(PST[m],{teams:c.teams,cells:c.cells||{},poles:c.poles,weekend:c.weekend||{},names:c.weekendNames||{}});}catch(e){}});
     return true;
   }catch(e){return false;}
 }
@@ -1042,10 +1058,11 @@ function loadCache(){
 // ── SAUVEGARDE / RESTAURATION MANUELLE (fichier .json sur le PC) ──
 window.exportBackup=function(){
   try{
-    poseStash();pmbStash();const M=PST.men,C=PST.ch;
+    poseStash();pmbStash();const M=PST.men,C=PST.ch,SV=PST.sav;
     const data={
       teams:M.teams, cells:M.cells, poles:M.poles, weekend:M.weekend, weekendNames:M.names,
       posech:C.teams?{teams:C.teams, cells:C.cells, poles:C.poles, weekend:C.weekend, weekendNames:C.names}:null,
+      possav:SV.teams?{teams:SV.teams, cells:SV.cells, poles:SV.poles, weekend:SV.weekend, weekendNames:SV.names}:null,
       range:{start:startDate.toISOString().split('T')[0], days:nbDays},
       atelier:{centres:atlCentres, semaines:atlWk, chantiers:atlChantiers},
       prodbois:{rows:PMB_S.mex.rows, maj:PMB_S.mex.maj},
@@ -1105,6 +1122,10 @@ window.importBackup=function(event){
       if(d.posech&&Array.isArray(d.posech.teams)){
         const P=d.posech;Object.assign(PST.ch,{teams:P.teams,cells:P.cells||{},poles:P.poles,weekend:P.weekend||{},names:P.weekendNames||{}});
         update(ref(db,PBASE.ch),{teams:P.teams,cells:P.cells||null,poles:P.poles||null,weekend:P.weekend||null,weekendNames:P.weekendNames||null}).catch(()=>{});
+      }
+      if(d.possav&&Array.isArray(d.possav.teams)){
+        const P=d.possav;Object.assign(PST.sav,{teams:P.teams,cells:P.cells||{},poles:P.poles,weekend:P.weekend||{},names:P.weekendNames||{}});
+        update(ref(db,PBASE.sav),{teams:P.teams,cells:P.cells||null,poles:P.poles||null,weekend:P.weekend||null,weekendNames:P.weekendNames||null}).catch(()=>{});
       }
       toast('Sauvegarde restaurée ✓');
     }catch(e){
@@ -1196,9 +1217,9 @@ function keepScroll(fn){
 }
 function poseStash(){const S=PST[poseMode];S.teams=teams;S.cells=cells;S.poles=POLES;S.weekend=weekendAssign;S.names=weekendNames;}
 function poseApply(m){const S=PST[m];if(S.teams)teams=S.teams;cells=S.cells||{};if(S.poles)POLES=S.poles;weekendAssign=S.weekend||{};weekendNames=S.names||{};}
-['men','ch'].forEach(m=>{
+['men','ch','sav'].forEach(m=>{
   const b=PBASE[m],S=PST[m],on=()=>poseMode===m;
-  onValue(ref(db,b+'/teams'),s=>{const d=s.val();if(d&&Array.isArray(d)){S.teams=d;if(on()){teams=d;if(ensureTeamIds())svT();if(curTab==='pose'||curTab==='posech')keepScroll(()=>{render();buildChips();});saveCache();}}if(m==='men')ss('ok');},()=>{if(m==='men')ss('err');});
+  onValue(ref(db,b+'/teams'),s=>{const d=s.val();if(d&&Array.isArray(d)){S.teams=d;if(on()){teams=d;if(ensureTeamIds())svT();if(curTab==='pose'||curTab==='posech'||curTab==='possav')keepScroll(()=>{render();buildChips();});saveCache();}}if(m==='men')ss('ok');},()=>{if(m==='men')ss('err');});
   onValue(ref(db,b+'/cells'),s=>{S.cells=s.val()||{};if(on()){cells=S.cells;keepScroll(render);saveCache();}});
   onValue(ref(db,b+'/poles'),s=>{const d=s.val();if(d&&Array.isArray(d)){S.poles=d;if(on()){POLES=d;keepScroll(()=>{buildChips();render();});saveCache();}}});
   onValue(ref(db,b+'/weekend'),s=>{S.weekend=s.val()||{};if(on()){weekendAssign=S.weekend;keepScroll(render);saveCache();}});
@@ -1216,6 +1237,33 @@ setTimeout(async()=>{
     toast('Pose CH créé : copie de Pose MEN ✓');
   }catch(e){}
 },1500);
+// 1re fois : le planning SAV reprend les équipes du pôle SAV de Pose MEN (avec leurs chantiers).
+// Pose MEN n'est pas modifié : l'équipe SAV peut y être supprimée ensuite, à la main.
+function savSeed(src){
+  const T=Array.isArray(src.teams)?src.teams:[],P=Array.isArray(src.poles)&&src.poles.length?src.poles:POLES,C=src.cells||{};
+  const lbl=id=>{const q=P.find(x=>x&&x.id===id);return q&&q.label?String(q.label).trim().toUpperCase():'';};
+  const dom=t=>{const c={};((t&&t.compagnons)||[]).forEach(x=>{c[x.actId]=(c[x.actId]||0)+1;});return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';};
+  const idx=[];T.forEach((t,i)=>{if(t&&lbl(dom(t))==='SAV')idx.push(i);});
+  const teams=idx.map(i=>JSON.parse(JSON.stringify(T[i]))),cells={};
+  idx.forEach((oi,ni)=>{const pre=oi+'_';Object.keys(C).forEach(k=>{if(k.startsWith(pre))cells[ni+'_'+k.slice(pre.length)]=C[k];});});
+  if(!teams.length){const sp=P.find(q=>q&&String(q.label||'').trim().toUpperCase()==='SAV')||P[0]||{id:'pose'};
+    teams.push({id:'tm_'+Date.now()+'_sav',name:'Équipe SAV',compagnons:[{name:'Compagnon',actId:sp.id}]});}
+  const ids=new Set(teams.map(t=>t.id).filter(Boolean));
+  const pick=o=>{const r={};Object.keys(o||{}).forEach(k=>{if(ids.has(k.replace(/_\d{4}-\d\d-\d\d$/,'')))r[k]=o[k];});return r;};
+  return {teams,cells,poles:JSON.parse(JSON.stringify(P)),weekend:pick(src.weekend),names:pick(src.names)};
+}
+setTimeout(async()=>{
+  try{
+    const sv=await new Promise(res=>onValue(ref(db,PBASE.sav+'/teams'),s=>res(s),{onlyOnce:true}));
+    if(sv.val())return;
+    const g=q=>new Promise(res=>onValue(ref(db,B+'/'+q),s=>res(s.val()),{onlyOnce:true}));
+    const [t,c,p,w,n]=await Promise.all(['teams','cells','poles','weekend','weekendNames'].map(g));
+    if(!Array.isArray(t))return;
+    const S=savSeed({teams:t,cells:c,poles:p,weekend:w,names:n});
+    await update(ref(db,PBASE.sav),{teams:S.teams,cells:Object.keys(S.cells).length?S.cells:null,poles:S.poles,weekend:Object.keys(S.weekend).length?S.weekend:null,weekendNames:Object.keys(S.names).length?S.names:null});
+    toast('Onglet SAV créé : équipes SAV reprises de Pose MEN ✓');
+  }catch(e){}
+},1800);
 // (plus d'écoute de planning/v1/range : chacun garde sa propre vue)
 
 // ── RANGE ─────────────────────────────────────────────────────
@@ -1516,7 +1564,7 @@ function render(){
   h+='</tr></thead><tbody>';
 
   let indexed=teams.map((team,ti)=>({team,ti}));
-  let visible=indexed.filter(({team})=>activeFilters.size===0||activeFilters.has(domAct(team)));
+  let visible=indexed.filter(({team})=>poseMode==='sav'||activeFilters.size===0||activeFilters.has(domAct(team))); // SAV : jamais filtré
   if(sortByPole)visible=[...visible].sort((a,b)=>{
     const la=poleById(domAct(a.team)).label.toLowerCase();
     const lb=poleById(domAct(b.team)).label.toLowerCase();
@@ -1612,8 +1660,12 @@ function syncMobileHeaderScroll(){
 }
 
 function teamRow(team,ti,pole){
-  const isSAV=pole.label && pole.label.trim().toUpperCase()==='SAV';
-  const rowH=isSAV?'135px':'60px';
+  const isSAV=poseMode==='sav'||(pole.label && pole.label.trim().toUpperCase()==='SAV');
+  let rowH=isSAV?'135px':'60px',svTall='';
+  if(poseMode==='sav'){ // onglet SAV : cases plus hautes (200 px), et encore plus si une case a plus de 4 chantiers
+    let mx=0;renderCols.forEach(col=>{if(col.type!=='weekend'){const n=cellItems(cells[K(ti,col.days[0])]).length;if(n>mx)mx=n;}});
+    rowH=Math.max(200,mx*46+12)+'px';svTall=' sv-tall';
+  }
   let ch='';
   team.compagnons.forEach((c,ci)=>{
     const p=poleById(c.actId);
@@ -1625,7 +1677,7 @@ function teamRow(team,ti,pole){
       <span class="dcb" onclick="delC(${ti},${ci})"><i class="ti ti-x" style="font-size:10px"></i></span>
     </div>`;
   });
-  ch+=`<span class="shr" onclick="shareTeam(${ti})" title="Envoyer à cette équipe un lien vers SON planning (lecture seule)"><i class="ti ti-send"></i> envoyer</span>`;
+  ch+=`<span class="shr" onclick="shareTeam(${ti})" title="${poseMode==='sav'?'Envoyer à cette équipe un lien vers SON planning SAV (il pourra le modifier)':'Envoyer à cette équipe un lien vers SON planning (lecture seule)'}"><i class="ti ti-send"></i> envoyer</span>`;
   ch+=`<span class="dtb" onclick="delTeam(${ti})" title="Supprimer l'équipe"><i class="ti ti-trash"></i> équipe</span>`;
   let row=`<tr data-ti="${ti}"><td class="team-cell" style="border-left:3px solid ${pole.bg};${isSAV?'vertical-align:middle':''}">${ch}</td>`;
   renderCols.forEach(col=>{
@@ -1652,7 +1704,7 @@ function teamRow(team,ti,pole){
       const tb=`background:${cbg};color:${ctx2};opacity:0.75;border-color:${cbg};-webkit-print-color-adjust:exact;print-color-adjust:exact`;
       if(sl){cH=`<div class="cc sc" style="${pb};opacity:.8"></div>`;tH=`<div class="ct sc" style="${tb};opacity:.8"></div>`;}
       else if(cellItems(c).length>1){
-        // SAV : plusieurs chantiers dans la même journée (max 3), empilés, chacun avec sa couleur
+        // plusieurs chantiers dans la même journée (3 max, 6 dans l'onglet SAV), empilés, chacun avec sa couleur
         cH=cellItems(c).map(it=>{const l2=chColor(it.chantier),bg=l2?l2.bg:pole.bg,tx=l2?l2.tx:pole.text,pa='-webkit-print-color-adjust:exact;print-color-adjust:exact';
           return `<div class="sv-it" title="${esc(it.chantier)}${it.tache?' — '+esc(it.tache):''}"><div class="cc${it.tache?'':' solo'}" style="background:${bg};color:${tx};${pa}">${esc(it.chantier)}</div>${it.tache?`<div class="ct" style="background:${bg};color:${tx};opacity:.75;border-color:${bg};${pa}">${esc(it.tache)}</div>`:''}</div>`;}).join('');
         tH='';
@@ -1661,20 +1713,24 @@ function teamRow(team,ti,pole){
       else{cH=`<div class="cc" style="${pb}">${esc(c.chantier)}</div>`;tH=`<div class="ct${isSAV?' ct-sav':''}" style="${tb}">${esc(c.tache||'')}</div>`;}
     }
     const isDraggable=!!c&&!sl;
-    row+=`<td class="${cls}" data-ti="${ti}" data-d="${d}" data-key="${k}" ondblclick="openCP(event,${ti},${d})"><div class="ci${isSAV?' ci-sav':''}" style="min-height:${rowH}"${isDraggable?` draggable="true" ondragstart="dragStart(event,'${k}')"`:''} ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropCell(event,${ti},${d})">${cH}${tH}${isDraggable?`<span class="stretch" draggable="false" title="Étirer ce chantier sur plusieurs jours" ondragstart="return false" onpointerdown="stretchStart(event,${ti},${d})"></span>`:''}</div></td>`;
+    row+=`<td class="${cls}" data-ti="${ti}" data-d="${d}" data-key="${k}" ondblclick="openCP(event,${ti},${d})"><div class="ci${isSAV?' ci-sav':''}${svTall}" style="min-height:${rowH};--svh:${rowH}"${isDraggable?` draggable="true" ondragstart="dragStart(event,'${k}')"`:''} ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropCell(event,${ti},${d})">${cH}${tH}${isDraggable?`<span class="stretch" draggable="false" title="Étirer ce chantier sur plusieurs jours" ondragstart="return false" onpointerdown="stretchStart(event,${ti},${d})"></span>`:''}</div></td>`;
   });
   return row+'</tr>';
 }
 
 // ── CELL POPUP ────────────────────────────────────────────────
 // SAV multi-chantiers : cells[k] = {chantier,tache, x:[{chantier,tache},{chantier,tache}]}
-function cellItems(c){if(!c)return[];const a=[{chantier:c.chantier||'',tache:c.tache||''}];if(Array.isArray(c.x))c.x.forEach(it=>{if(it&&(it.chantier||it.tache))a.push({chantier:it.chantier||'',tache:it.tache||''});});return a.filter(it=>it.chantier||it.tache).slice(0,3);}
+const svMax=()=>poseMode==='sav'?6:3; // nombre max de chantiers dans une case (SAV : 6)
+function cellItems(c){if(!c)return[];const a=[{chantier:c.chantier||'',tache:c.tache||''}];if(Array.isArray(c.x))c.x.forEach(it=>{if(it&&(it.chantier||it.tache))a.push({chantier:it.chantier||'',tache:it.tache||''});});return a.filter(it=>it.chantier||it.tache).slice(0,svMax());}
 let popSAV=false,svCount=0;
-function svShow(n){svCount=Math.max(0,Math.min(2,n));document.getElementById('sv-s2').style.display=svCount>=1?'':'none';document.getElementById('sv-s3').style.display=svCount>=2?'':'none';document.getElementById('sv-addb').style.display=svCount>=2?'none':'';}
+const SV_N=[2,3,4,5,6];
+function svShow(n){const mx=svMax()-1;svCount=Math.max(0,Math.min(mx,n));SV_N.forEach(i=>{document.getElementById('sv-s'+i).style.display=svCount>=i-1?'':'none';});
+  const b=document.getElementById('sv-addb');b.style.display=svCount>=mx?'none':'';b.innerHTML='<i class="ti ti-plus"></i> Ajouter un chantier (max '+svMax()+')';}
+function svFill(xs){SV_N.forEach(n=>{const it=xs[n-2]||{};document.getElementById('ich'+n).value=it.chantier||'';document.getElementById('ita'+n).value=it.tache||'';});}
 function svRead(){const a=[];for(let n=2;n<=1+svCount;n++){const ch=document.getElementById('ich'+n).value.trim(),ta=document.getElementById('ita'+n).value.trim();if(ch||ta)a.push({chantier:ch,tache:ta});}return a;}
 window.svAdd=()=>{svShow(svCount+1);document.getElementById('ita').rows=2;setTimeout(()=>document.getElementById('ich'+(1+svCount)).focus(),30);};
 window.svRm=n=>{const a=svRead();const keep=[];for(let i=2;i<=1+svCount;i++){if(i!==n)keep.push({chantier:document.getElementById('ich'+i).value,tache:document.getElementById('ita'+i).value});}
-  [2,3].forEach(i=>{const it=keep[i-2]||{};document.getElementById('ich'+i).value=it.chantier||'';document.getElementById('ita'+i).value=it.tache||'';});svShow(keep.length);};
+  svFill(keep);svShow(keep.length);};
 function openCPDirect(ti,d){
   popCell={ti,d};
   const c=cells[K(ti,d)]||{};
@@ -1685,11 +1741,11 @@ function openCPDirect(ti,d){
   document.getElementById('iimp').checked=!!c.imp;
   document.getElementById('imp-box').classList.toggle('on',!!c.imp);
   const teamPole=teams[ti]?poleById(domAct(teams[ti])):null;
-  const isSAV=teamPole&&teamPole.label&&teamPole.label.trim().toUpperCase()==='SAV';
+  const isSAV=poseMode==='sav'||(teamPole&&teamPole.label&&teamPole.label.trim().toUpperCase()==='SAV');
   itaEl.rows=isSAV?(cellItems(c).length>1?2:4):2;
-  popSAV=true; // plusieurs chantiers (max 3) possibles pour toutes les équipes
-  const xs=Array.isArray(c.x)?c.x:[];
-  [2,3].forEach(n=>{const it=xs[n-2]||{};document.getElementById('ich'+n).value=it.chantier||'';document.getElementById('ita'+n).value=it.tache||'';});
+  popSAV=true; // plusieurs chantiers possibles pour toutes les équipes (3 max, 6 dans l'onglet SAV)
+  const xs=(Array.isArray(c.x)?c.x:[]).filter(it=>it&&(it.chantier||it.tache)).slice(0,svMax()-1);
+  svFill(xs);
   document.getElementById('sv-box').style.display='';
   document.getElementById('cpop').classList.add('sav-mode');
   svShow(xs.filter(it=>it&&(it.chantier||it.tache)).length);
@@ -1724,7 +1780,7 @@ window.popPaste=()=>{
   document.getElementById('ich').value=clipboard.chantier||'';
   document.getElementById('ita').value=clipboard.tache||'';
   document.getElementById('iimp').checked=!!clipboard.imp;document.getElementById('imp-box').classList.toggle('on',!!clipboard.imp);
-  if(popSAV){const xs=Array.isArray(clipboard.x)?clipboard.x:[];[2,3].forEach(n=>{const it=xs[n-2]||{};document.getElementById('ich'+n).value=it.chantier||'';document.getElementById('ita'+n).value=it.tache||'';});svShow(xs.length);}
+  if(popSAV){const xs=(Array.isArray(clipboard.x)?clipboard.x:[]).slice(0,svMax()-1);svFill(xs);svShow(xs.length);}
   const b=document.getElementById('pastbtn');b.style.background='#B5D4F4';b.style.color='#0C447C';b.innerHTML='<i class="ti ti-check"></i> Collé !';
   setTimeout(()=>{b.style.background='';b.style.color='';b.innerHTML='<i class="ti ti-clipboard" style="font-size:13px"></i> Coller';},1500);
 };
@@ -1856,7 +1912,7 @@ window.delC=(ti,ci)=>{
   t.compagnons.splice(ci,1);
   render();buildChips();svT();
 };
-// ── PARTAGE : lien lecture seule vers le planning d'UNE équipe (equipe.html) ──
+// ── PARTAGE : lien vers le planning d'UNE équipe (equipe.html) — lecture seule, sauf onglet SAV (modifiable) ──
 const SHARE_BASE='https://lesateliersjehanno-blip.github.io/Planning-chantier/';
 window.shareTeam=async ti=>{
   const t=teams[ti];if(!t)return;
@@ -1864,7 +1920,8 @@ window.shareTeam=async ti=>{
   const base=location.protocol.startsWith('http')?new URL('equipe.html',location.href).href:SHARE_BASE+'equipe.html';
   const url=base+'?p='+poseMode+'&t='+encodeURIComponent(t.id);
   const who=teamNamesLabel(t);
-  const text='Ton planning ('+PLBL[poseMode]+') : '+who;
+  // SAV : le compagnon peut aussi modifier ses cases depuis ce lien (Pose MEN / CH : lecture seule)
+  const text='Ton planning ('+PLBL[poseMode]+') : '+who+(poseMode==='sav'?' — tu peux le modifier':'');
   try{
     if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share({title:'Planning '+who,text,url});return;}
   }catch(e){if(e&&e.name==='AbortError')return;}
@@ -2074,7 +2131,7 @@ function stretchEnd(){
 // -- REORDONNER LES EQUIPES (appui long sur la poignee) --------
 function currentVisibleList(){
   let indexed=teams.map((team,ti)=>({team,ti}));
-  let visible=indexed.filter(({team})=>activeFilters.size===0||activeFilters.has(domAct(team)));
+  let visible=indexed.filter(({team})=>poseMode==='sav'||activeFilters.size===0||activeFilters.has(domAct(team))); // SAV : jamais filtré
   if(sortByPole)visible=[...visible].sort((a,b)=>{
     const la=poleById(domAct(a.team)).label.toLowerCase();
     const lb=poleById(domAct(b.team)).label.toLowerCase();
@@ -2464,7 +2521,7 @@ window.atlPrint=()=>{
 
 // ── Onglets Pose / Atelier ──
 window.setTab=t=>{
-  curTab=['atelier','prod','prodb','prodalu','proda','posech'].includes(t)?t:'pose';
+  curTab=['atelier','prod','prodb','prodalu','proda','posech','possav'].includes(t)?t:'pose';
   const isP=curTab in PROD_TABS;
   document.body.classList.toggle('mode-atelier',curTab==='atelier');
   document.body.classList.toggle('mode-prod',isP);
@@ -2475,6 +2532,7 @@ window.setTab=t=>{
   document.getElementById('tab-proda').classList.toggle('on',curTab==='proda');
   document.getElementById('tab-pose').classList.toggle('on',curTab==='pose');
   document.getElementById('tab-posech').classList.toggle('on',curTab==='posech');
+  document.getElementById('tab-possav').classList.toggle('on',curTab==='possav');
   document.getElementById('tab-atelier').classList.toggle('on',curTab==='atelier');
   try{localStorage.setItem(TAB_KEY,curTab);}catch(e){}
   if(window.closeAll)closeAll();
@@ -2482,9 +2540,11 @@ window.setTab=t=>{
   document.getElementById('pmb-selbar').classList.toggle('open',isP&&pmbSel.size>0);
   if(curTab==='atelier'){atlBuildChips();atlRender();}else if(isP){pmbRender();}
   else{
-    const m=curTab==='posech'?'ch':'men';
+    const m=curTab==='posech'?'ch':curTab==='possav'?'sav':'men';
+    document.body.classList.toggle('mode-sav',m==='sav');
     if(m!==poseMode){
       poseStash();poseMode=m;setPosePaths(m);loadFilterPrefs();
+      if(!PST[m].teams&&m==='sav')Object.assign(PST.sav,savSeed(PST.men)); // en attendant Firebase
       if(!PST[m].teams){const o=PST[m==='ch'?'men':'ch'];Object.assign(PST[m],JSON.parse(JSON.stringify({teams:o.teams,cells:o.cells||{},poles:o.poles,weekend:o.weekend||{},names:o.names||{}})));}
       poseApply(m);ensureTeamIds();
     }
@@ -3074,9 +3134,9 @@ updMobileHdrPos();
 setTimeout(updMobileHdrPos,300);
 // Centre l'affichage sur la colonne d'aujourd'hui
 setTimeout(()=>{const el=document.querySelector('.tc');if(el)el.scrollIntoView({block:'nearest',inline:'center'});},350);
-// Onglet mémorisé (Pose MEN / Pose CH / Atelier / Prod Mex Bois / Prod BOIS / Prod ALU / Prod Agencement)
+// Onglet mémorisé (Pose MEN / Pose CH / SAV / Atelier / Prod Mex Bois / Prod BOIS / Prod ALU / Prod Agencement)
 poseStash();
-try{const t=localStorage.getItem(TAB_KEY);if(t==='atelier'||t==='prod'||t==='prodb'||t==='prodalu'||t==='proda'||t==='posech')setTab(t);}catch(e){}
+try{const t=localStorage.getItem(TAB_KEY);if(t==='atelier'||t==='prod'||t==='prodb'||t==='prodalu'||t==='proda'||t==='posech'||t==='possav')setTab(t);}catch(e){}
 
 // ── MIGRATION : nettoyer les anciennes cellules (format ti_offset) ──
 // Une seule fois : si des clés Firebase ne suivent pas le format ti_YYYY-MM-DD, on les efface.
