@@ -959,6 +959,9 @@ let poseMode='men',TR,CR,PR,WR,NR;
 function setPosePaths(m){const b=PBASE[m];TR=b+"/teams";CR=b+"/cells";PR=b+"/poles";WR=b+"/weekend";NR=b+"/weekendNames";}
 setPosePaths('men');
 const PST={men:{},ch:{},sav:{}};   // données de chaque variante (l'active est aussi dans teams/cells/POLES/…)
+// LIEN SAV ↔ POSE MEN : dans Pose MEN, les équipes de l'onglet SAV s'affichent aussi (mêmes données Firebase :
+// planning/v1/possav). linked=true quand teams/cells/… affichés = Pose MEN + équipes SAV. SAVIDS = id des équipes SAV.
+let linked=false,SAVIDS=new Set();
 
 // ── FÉRIÉS ───────────────────────────────────────────────────
 function getFeries(yr){
@@ -1035,8 +1038,11 @@ const RANGE_KEY='jehanno_planning_range';
 function saveCache(){
   try{localStorage.setItem(RANGE_KEY,JSON.stringify({start:startDate.toISOString().split('T')[0],days:nbDays}));}catch(e){}
   try{
+    let D={teams,cells,weekend:weekendAssign,weekendNames};
+    if(linked){const P=splitMen();D={teams:P.men.teams,cells:P.men.cells,weekend:P.men.weekend,weekendNames:P.men.names};
+      try{localStorage.setItem(CACHE_KEY+'_sav',JSON.stringify({teams:P.sav.teams,cells:P.sav.cells,poles:PST.sav.poles,weekend:P.sav.weekend,weekendNames:P.sav.names,ts:Date.now()}));}catch(e){}}
     localStorage.setItem(CACHE_KEY+(poseMode==='men'?'':'_'+poseMode), JSON.stringify({
-      teams, cells, poles:POLES, weekend:weekendAssign, weekendNames,
+      teams:D.teams, cells:D.cells, poles:POLES, weekend:D.weekend, weekendNames:D.weekendNames,
       range:{start:startDate.toISOString().split('T')[0], days:nbDays},
       ts:Date.now()
     }));
@@ -1104,6 +1110,7 @@ window.importBackup=function(event){
       if(!d||!Array.isArray(d.teams)){toast('Fichier invalide.');return;}
       if(!confirm('Restaurer cette sauvegarde va remplacer les données actuelles (et les renvoyer sur Firebase). Continuer ?'))return;
       if(poseMode!=='men')setTab('pose');
+      linked=false;SAVIDS=new Set();
       teams=d.teams;
       cells=(d.cells&&typeof d.cells==='object')?d.cells:{};
       weekendAssign=(d.weekend&&typeof d.weekend==='object')?d.weekend:{};
@@ -1134,6 +1141,7 @@ window.importBackup=function(event){
         const P=d.possav;Object.assign(PST.sav,{teams:P.teams,cells:P.cells||{},poles:P.poles,weekend:P.weekend||{},names:P.weekendNames||{}});
         update(ref(db,PBASE.sav),{teams:P.teams,cells:P.cells||null,poles:P.poles||null,weekend:P.weekend||null,weekendNames:P.weekendNames||null}).catch(()=>{});
       }
+      if(poseMode==='men'&&composeMen()){buildChips();render();}
       toast('Sauvegarde restaurée ✓');
     }catch(e){
       toast('Fichier illisible !');
@@ -1205,14 +1213,14 @@ function ss(s){document.getElementById('sd').className='sync-dot '+s;document.ge
   const p=n=>String(n).padStart(2,'0');
   el.textContent=`Version du ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} à ${p(d.getHours())}h${p(d.getMinutes())}`;
   el.title="Date de la dernière mise en ligne du fichier index.html"; })();
-async function svT(){saveCache();ss('syncing');try{await set(ref(db,TR),JSON.parse(JSON.stringify(teams)));ss('ok');}catch(e){ss('err');toast('Hors ligne : sauvegardé sur l\'appareil, sync au retour du réseau');}}
-async function svC(){saveCache();ss('syncing');try{await set(ref(db,CR),Object.keys(cells).length?cells:null);ss('ok');}catch(e){ss('err');toast('Hors ligne : sauvegardé sur l\'appareil, sync au retour du réseau');}}
+async function svT(){if(linked)return linkWrite();saveCache();ss('syncing');try{await set(ref(db,TR),JSON.parse(JSON.stringify(teams)));ss('ok');}catch(e){ss('err');toast('Hors ligne : sauvegardé sur l\'appareil, sync au retour du réseau');}}
+async function svC(){if(linked)return linkWrite();saveCache();ss('syncing');try{await set(ref(db,CR),Object.keys(cells).length?cells:null);ss('ok');}catch(e){ss('err');toast('Hors ligne : sauvegardé sur l\'appareil, sync au retour du réseau');}}
 // Plage de dates affichée : mémorisée sur l'appareil seulement (avant : partagée via Firebase,
 // ce qui faisait bouger l'écran des autres utilisateurs dès que quelqu'un naviguait).
 async function svR(){saveCache();}
 async function svP(){saveCache();try{await set(ref(db,PR),JSON.parse(JSON.stringify(POLES)));}catch(e){}}
-async function svW(){saveCache();try{await set(ref(db,WR),Object.keys(weekendAssign).length?weekendAssign:null);}catch(e){}}
-async function svN(){saveCache();try{await set(ref(db,NR),Object.keys(weekendNames).length?weekendNames:null);}catch(e){}}
+async function svW(){if(linked)return linkWrite();saveCache();try{await set(ref(db,WR),Object.keys(weekendAssign).length?weekendAssign:null);}catch(e){}}
+async function svN(){if(linked)return linkWrite();saveCache();try{await set(ref(db,NR),Object.keys(weekendNames).length?weekendNames:null);}catch(e){}}
 
 // Conserve le défilement (page + tableaux) quand une modif arrive d'un autre utilisateur
 function keepScroll(fn){
@@ -1223,15 +1231,80 @@ function keepScroll(fn){
     requestAnimationFrame(()=>{wraps.forEach(e=>e.style.minHeight='');el.forEach(([e,l,t])=>{e.scrollLeft=l;e.scrollTop=t;});window.scrollTo(w[0],w[1]);});
   }
 }
-function poseStash(){const S=PST[poseMode];S.teams=teams;S.cells=cells;S.poles=POLES;S.weekend=weekendAssign;S.names=weekendNames;}
-function poseApply(m){const S=PST[m];if(S.teams)teams=S.teams;cells=S.cells||{};if(S.poles)POLES=S.poles;weekendAssign=S.weekend||{};weekendNames=S.names||{};}
+function poseStash(){
+  if(linked){const P=splitMen();Object.assign(PST.men,{teams:P.men.teams,cells:P.men.cells,poles:POLES,weekend:P.men.weekend,names:P.men.names});
+    Object.assign(PST.sav,{teams:P.sav.teams,cells:P.sav.cells,weekend:P.sav.weekend,names:P.sav.names});return;}
+  const S=PST[poseMode];S.teams=teams;S.cells=cells;S.poles=POLES;S.weekend=weekendAssign;S.names=weekendNames;}
+function poseApply(m){linked=false;SAVIDS=new Set();if(m==='men'&&composeMen())return;const S=PST[m];if(S.teams)teams=S.teams;cells=S.cells||{};if(S.poles)POLES=S.poles;weekendAssign=S.weekend||{};weekendNames=S.names||{};}
+
+// ── LIEN SAV ↔ POSE MEN ──────────────────────────────────────
+// Une seule source : les équipes SAV sont enregistrées dans planning/v1/possav.
+// Dans Pose MEN on affiche [équipes Pose MEN] + [équipes SAV] ; à l'enregistrement on resépare
+// chaque équipe vers SA base (les cases sont rangées par N° de ligne « 3_2026-09-25 », donc renumérotées).
+const lkCl=o=>o==null?o:JSON.parse(JSON.stringify(o));
+const isSavT=t=>linked&&!!t&&SAVIDS.has(t.id);
+function lkReKey(C,map){const r={};Object.keys(C||{}).forEach(k=>{const m=/^(\d+)_(.+)$/.exec(k);if(!m)return;const j=map[+m[1]];if(j!=null)r[j+'_'+m[2]]=lkCl(C[k]);});return r;}
+function lkById(o,want){const r={};Object.keys(o||{}).forEach(k=>{const id=k.replace(/_\d{4}-\d\d-\d\d$/,'');if(SAVIDS.has(id)===want)r[k]=lkCl(o[k]);});return r;}
+function composeMen(){
+  const M=PST.men,S=PST.sav;
+  if(!Array.isArray(M.teams)||!Array.isArray(S.teams))return false;
+  // une équipe SAV sans id ne pourrait pas être reliée : on lui en donne un (enregistré dans le SAV)
+  if(S.teams.some(t=>t&&!t.id)){S.teams.forEach(t=>{if(t&&!t.id)t.id='tm_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);});
+    update(ref(db,PBASE.sav),{teams:lkCl(S.teams)}).catch(()=>{});}
+  SAVIDS=new Set(S.teams.filter(t=>t&&t.id).map(t=>t.id));
+  const T=[],mMap={},sMap={},dup={};
+  M.teams.forEach((t,i)=>{if(!t)return;if(t.id&&SAVIDS.has(t.id)){dup[t.id]=i;return;}mMap[i]=T.length;T.push(lkCl(t));});
+  S.teams.forEach((t,i)=>{if(!(t&&t.id))return;sMap[i]=T.length;T.push(lkCl(t));});
+  const C=Object.assign(lkReKey(M.cells,mMap),lkReKey(S.cells,sMap));
+  // Ancienne copie d'une équipe SAV restée dans Pose MEN (même id) : elle est remplacée par la ligne SAV,
+  // et ses chantiers viennent compléter les jours encore vides côté SAV (rien n'est perdu).
+  S.teams.forEach((t,i)=>{const oi=t&&dup[t.id];if(oi==null||sMap[i]==null)return;const pre=oi+'_';
+    Object.keys(M.cells||{}).forEach(k=>{if(!k.startsWith(pre))return;const nk=sMap[i]+'_'+k.slice(pre.length);if(!C[nk])C[nk]=lkCl(M.cells[k]);});});
+  teams=T;cells=C;
+  weekendAssign=Object.assign(lkById(M.weekend,false),lkById(M.weekend,true),lkById(S.weekend,true));
+  weekendNames=Object.assign(lkById(M.names,false),lkById(M.names,true),lkById(S.names,true));
+  if(Array.isArray(M.poles)&&M.poles.length)POLES=M.poles;
+  // pôle d'une équipe SAV inconnu dans Pose MEN → on le reprend de l'onglet SAV
+  const have=new Set(POLES.map(p=>p.id)),SP=Array.isArray(S.poles)?S.poles:[];
+  S.teams.forEach(t=>((t&&t.compagnons)||[]).forEach(c=>{if(have.has(c.actId))return;const p=SP.find(q=>q&&q.id===c.actId);if(p){POLES.push(lkCl(p));have.add(p.id);}}));
+  linked=true;
+  return true;
+}
+function splitMen(){
+  const R={men:{teams:[]},sav:{teams:[]}},mMap={},sMap={};
+  teams.forEach((t,i)=>{if(t&&SAVIDS.has(t.id)){sMap[i]=R.sav.teams.length;R.sav.teams.push(lkCl(t));}else{mMap[i]=R.men.teams.length;R.men.teams.push(lkCl(t));}});
+  R.men.cells=lkReKey(cells,mMap);R.sav.cells=lkReKey(cells,sMap);
+  R.men.weekend=lkById(weekendAssign,false);R.sav.weekend=lkById(weekendAssign,true);
+  R.men.names=lkById(weekendNames,false);R.sav.names=lkById(weekendNames,true);
+  return R;
+}
+// Enregistre dans Firebase uniquement ce qui a changé, chaque équipe dans SA base (Pose MEN ou SAV)
+async function linkWrite(){
+  saveCache();
+  const P=splitMen(),FK={teams:'teams',cells:'cells',weekend:'weekend',names:'weekendNames'},J=JSON.stringify,jobs=[];
+  [['men',B],['sav',PBASE.sav]].forEach(([m,base])=>{
+    const S=PST[m],u={};
+    Object.keys(FK).forEach(f=>{
+      const v=P[m][f],cur=S[f]==null?(f==='teams'?[]:{}):S[f];
+      if(J(v)===J(cur))return;
+      S[f]=lkCl(v);
+      u[FK[f]]=f==='teams'?lkCl(v):(Object.keys(v).length?lkCl(v):null);
+    });
+    if(Object.keys(u).length)jobs.push(update(ref(db,base),u));
+  });
+  if(!jobs.length)return;
+  ss('syncing');
+  try{await Promise.all(jobs);ss('ok');}catch(e){ss('err');toast('Hors ligne : sauvegardé sur l\'appareil, sync au retour du réseau');}
+}
 ['men','ch','sav'].forEach(m=>{
-  const b=PBASE[m],S=PST[m],on=()=>poseMode===m;
-  onValue(ref(db,b+'/teams'),s=>{const d=s.val();if(d&&Array.isArray(d)){S.teams=d;if(on()){teams=d;if(ensureTeamIds())svT();if(curTab==='pose'||curTab==='posech'||curTab==='possav')keepScroll(()=>{render();buildChips();});saveCache();}}if(m==='men')ss('ok');},()=>{if(m==='men')ss('err');});
-  onValue(ref(db,b+'/cells'),s=>{S.cells=s.val()||{};if(on()){cells=S.cells;keepScroll(render);saveCache();}});
-  onValue(ref(db,b+'/poles'),s=>{const d=s.val();if(d&&Array.isArray(d)){S.poles=d;if(on()){POLES=d;keepScroll(()=>{buildChips();render();});saveCache();}}});
-  onValue(ref(db,b+'/weekend'),s=>{S.weekend=s.val()||{};if(on()){weekendAssign=S.weekend;keepScroll(render);saveCache();}});
-  onValue(ref(db,b+'/weekendNames'),s=>{S.names=s.val()||{};if(on()){weekendNames=S.names;keepScroll(render);saveCache();}});
+  const b=PBASE[m],S=PST[m],on=()=>poseMode===m||(m==='sav'&&poseMode==='men');
+  // Pose MEN affiché : toute modif de Pose MEN ou du SAV → on recompose la vue (Pose MEN + équipes SAV)
+  const lk=()=>poseMode==='men'&&composeMen();
+  onValue(ref(db,b+'/teams'),s=>{const d=s.val();if(d&&Array.isArray(d)){S.teams=d;if(on()){if(!lk())teams=d;if(ensureTeamIds())svT();if(curTab==='pose'||curTab==='posech'||curTab==='possav')keepScroll(()=>{render();buildChips();});saveCache();}}if(m==='men')ss('ok');},()=>{if(m==='men')ss('err');});
+  onValue(ref(db,b+'/cells'),s=>{S.cells=s.val()||{};if(on()){if(!lk())cells=S.cells;keepScroll(render);saveCache();}});
+  onValue(ref(db,b+'/poles'),s=>{const d=s.val();if(d&&Array.isArray(d)){S.poles=d;if(poseMode===m){POLES=d;lk();keepScroll(()=>{buildChips();render();});saveCache();}}});
+  onValue(ref(db,b+'/weekend'),s=>{S.weekend=s.val()||{};if(on()){if(!lk())weekendAssign=S.weekend;keepScroll(render);saveCache();}});
+  onValue(ref(db,b+'/weekendNames'),s=>{S.names=s.val()||{};if(on()){if(!lk())weekendNames=S.names;keepScroll(render);saveCache();}});
 });
 // 1re fois : Pose CH est créé comme copie complète de Pose MEN (équipes, pôles, chantiers, week-ends)
 setTimeout(async()=>{
@@ -1670,7 +1743,7 @@ function syncMobileHeaderScroll(){
 function teamRow(team,ti,pole){
   const isSAV=poseMode==='sav'||(pole.label && pole.label.trim().toUpperCase()==='SAV');
   let rowH=isSAV?'135px':'60px',svTall='';
-  if(poseMode==='sav'){ // onglet SAV : cases plus hautes (200 px), et encore plus si une case a plus de 4 chantiers
+  if(poseMode==='sav'||isSavT(team)){ // onglet SAV (et équipes SAV affichées dans Pose MEN) : cases plus hautes (200 px), et encore plus si une case a plus de 4 chantiers
     let mx=0;renderCols.forEach(col=>{if(col.type!=='weekend'){const n=cellItems(cells[K(ti,col.days[0])]).length;if(n>mx)mx=n;}});
     rowH=Math.max(200,mx*46+12)+'px';svTall=' sv-tall';
   }
@@ -1685,7 +1758,7 @@ function teamRow(team,ti,pole){
       <span class="dcb" onclick="delC(${ti},${ci})"><i class="ti ti-x" style="font-size:10px"></i></span>
     </div>`;
   });
-  ch+=`<span class="shr" onclick="shareTeam(${ti})" title="${poseMode==='sav'?'Envoyer à cette équipe un lien vers SON planning SAV (il pourra le modifier)':'Envoyer à cette équipe un lien vers SON planning (lecture seule)'}"><i class="ti ti-send"></i> envoyer</span>`;
+  ch+=`<span class="shr" onclick="shareTeam(${ti})" title="${poseMode==='sav'||isSavT(team)?'Envoyer à cette équipe un lien vers SON planning SAV (il pourra le modifier)':'Envoyer à cette équipe un lien vers SON planning (lecture seule)'}"><i class="ti ti-send"></i> envoyer</span>`;
   ch+=`<span class="dtb" onclick="delTeam(${ti})" title="Supprimer l'équipe"><i class="ti ti-trash"></i> équipe</span>`;
   let row=`<tr data-ti="${ti}"><td class="team-cell" style="border-left:3px solid ${pole.bg};${isSAV?'vertical-align:middle':''}">${ch}</td>`;
   renderCols.forEach(col=>{
@@ -1728,8 +1801,8 @@ function teamRow(team,ti,pole){
 
 // ── CELL POPUP ────────────────────────────────────────────────
 // SAV multi-chantiers : cells[k] = {chantier,tache, x:[{chantier,tache},{chantier,tache}]}
-const svMax=()=>poseMode==='sav'?6:3; // nombre max de chantiers dans une case (SAV : 6)
-function cellItems(c){if(!c)return[];const a=[{chantier:c.chantier||'',tache:c.tache||''}];if(Array.isArray(c.x))c.x.forEach(it=>{if(it&&(it.chantier||it.tache))a.push({chantier:it.chantier||'',tache:it.tache||''});});return a.filter(it=>it.chantier||it.tache).slice(0,svMax());}
+const svMax=()=>poseMode==='sav'||isSavT(popCell&&teams[popCell.ti])?6:3; // nombre max de chantiers dans une case (SAV : 6, y compris équipes SAV dans Pose MEN)
+function cellItems(c){if(!c)return[];const a=[{chantier:c.chantier||'',tache:c.tache||''}];if(Array.isArray(c.x))c.x.forEach(it=>{if(it&&(it.chantier||it.tache))a.push({chantier:it.chantier||'',tache:it.tache||''});});return a.filter(it=>it.chantier||it.tache).slice(0,6);}
 let popSAV=false,svCount=0;
 const SV_N=[2,3,4,5,6];
 function svShow(n){const mx=svMax()-1;svCount=Math.max(0,Math.min(mx,n));SV_N.forEach(i=>{document.getElementById('sv-s'+i).style.display=svCount>=i-1?'':'none';});
@@ -1749,7 +1822,7 @@ function openCPDirect(ti,d){
   document.getElementById('iimp').checked=!!c.imp;
   document.getElementById('imp-box').classList.toggle('on',!!c.imp);
   const teamPole=teams[ti]?poleById(domAct(teams[ti])):null;
-  const isSAV=poseMode==='sav'||(teamPole&&teamPole.label&&teamPole.label.trim().toUpperCase()==='SAV');
+  const isSAV=poseMode==='sav'||isSavT(teams[ti])||(teamPole&&teamPole.label&&teamPole.label.trim().toUpperCase()==='SAV');
   itaEl.rows=isSAV?(cellItems(c).length>1?2:4):2;
   popSAV=true; // plusieurs chantiers possibles pour toutes les équipes (3 max, 6 dans l'onglet SAV)
   const xs=(Array.isArray(c.x)?c.x:[]).filter(it=>it&&(it.chantier||it.tache)).slice(0,svMax()-1);
@@ -1926,10 +1999,11 @@ window.shareTeam=async ti=>{
   const t=teams[ti];if(!t)return;
   if(!t.id){ensureTeamIds();svT();}
   const base=location.protocol.startsWith('http')?new URL('equipe.html',location.href).href:SHARE_BASE+'equipe.html';
-  const url=base+'?p='+poseMode+'&t='+encodeURIComponent(t.id);
+  const pm=isSavT(t)?'sav':poseMode; // équipe SAV affichée dans Pose MEN → son lien SAV
+  const url=base+'?p='+pm+'&t='+encodeURIComponent(t.id);
   const who=teamNamesLabel(t);
   // SAV : le compagnon peut aussi modifier ses cases depuis ce lien (Pose MEN / CH : lecture seule)
-  const text='Ton planning ('+PLBL[poseMode]+') : '+who+(poseMode==='sav'?' — tu peux le modifier':'');
+  const text='Ton planning ('+PLBL[pm]+') : '+who+(pm==='sav'?' — tu peux le modifier':'');
   try{
     if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share({title:'Planning '+who,text,url});return;}
   }catch(e){if(e&&e.name==='AbortError')return;}
@@ -3145,6 +3219,7 @@ setTimeout(updMobileHdrPos,300);
 setTimeout(()=>{const el=document.querySelector('.tc');if(el)el.scrollIntoView({block:'nearest',inline:'center'});},350);
 // Onglet mémorisé (Pose MEN / Pose CH / SAV / Atelier / Prod Mex Bois / Prod BOIS / Prod ALU / Prod Agencement)
 poseStash();
+if(poseMode==='men'&&composeMen()){buildChips();render();}
 try{const t=localStorage.getItem(TAB_KEY);if(t==='atelier'||t==='prod'||t==='prodb'||t==='prodalu'||t==='proda'||t==='posech'||t==='possav')setTab(t);}catch(e){}
 
 // ── MIGRATION : nettoyer les anciennes cellules (format ti_offset) ──
